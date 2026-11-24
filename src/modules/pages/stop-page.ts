@@ -6,7 +6,8 @@
 
 import type { Trip } from 'gtfs-zone-web-common/gtfs/scheduled';
 import type { PageState } from '../../types/page-state';
-import { renderStopPage as renderSharedStopPage } from 'gtfs-zone-web-common/gtfs/stop-page';
+import { stopPage } from 'gtfs-zone-web-common/gtfs/stop-page';
+import type { TreePage } from 'gtfs-zone-web-common/gtfs/tree-page';
 import {
   cappedNote,
   entityRow,
@@ -70,13 +71,12 @@ export function renderStopPage(
   ctx: RenderContext,
   rt: RtIndex,
   state: Extract<PageState, { type: 'stop' }>
-): string {
-  return renderSharedStopPage(ctx, rt, state.stop_id, {
+): TreePage {
+  return stopPage(ctx, rt, state.stop_id, {
     ...RT_PAGE_HOOKS,
-    tripLink: (loc): PageState | undefined =>
-      loc.trip_id
-        ? { type: 'trip', trip_id: loc.trip_id, route_id: loc.route_id }
-        : undefined,
-    stopExtra: (_stop, serviceIds) => renderServices(ctx, serviceIds),
+    extraSections: (_stop, serviceIds) => {
+      const body = renderServices(ctx, serviceIds);
+      return body ? [{ body }] : [];
+    },
   });
 }

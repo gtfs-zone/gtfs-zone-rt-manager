@@ -147,7 +147,6 @@ export const fr: Translation<typeof en> = {
   'page.trips': 'Courses',
   'page.noTrips': 'Aucune course dans ce sens.',
   'page.unassignedCount': '{count} non affectées',
-  'page.trackersWithFix': 'Traceurs avec une position',
   'alert.noWindow':
     "Aucune période définie : l'alerte est publiée tant qu'elle existe.",
   'alert.from': 'Du',

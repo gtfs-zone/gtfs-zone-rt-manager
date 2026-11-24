@@ -142,7 +142,6 @@ export const en = {
   'page.trips': 'Trips',
   'page.noTrips': 'No trips in this direction.',
   'page.unassignedCount': '{count} unassigned',
-  'page.trackersWithFix': 'Trackers with a fix',
   'alert.noWindow':
     'No window set: the alert is published for as long as it exists.',
   'alert.from': 'From',

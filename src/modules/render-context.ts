@@ -21,8 +21,11 @@ export type RenderContext = SharedRenderContext<PageState, FeedSession>;
 /** The live index, over this app's vehicles rather than the bare GTFS-RT ones. */
 export type RtIndex = SharedRtIndex<VehiclePosition>;
 
-/** How the shared route and stop pages link and name a vehicle: by its tracker. */
+/** How the shared route and stop pages link a vehicle (its tracker) and a trip. */
 export const RT_PAGE_HOOKS: RtPageHooks<PageState, VehiclePosition> = {
   vehicleLink: (v) => ({ type: 'tracker', tracker_id: v.trackerId }),
-  vehicleNoun: 'tracker',
+  tripLink: (loc) =>
+    loc.trip_id
+      ? { type: 'trip', trip_id: loc.trip_id, route_id: loc.route_id }
+      : undefined,
 };

@@ -9,6 +9,7 @@
 
 import type { PageState } from '../types/page-state';
 import { RtPanel } from 'gtfs-zone-web-common/gtfs/rt-panel';
+import type { TreePage } from 'gtfs-zone-web-common/gtfs/tree-page';
 import type { VehiclePosition } from '../map-controller';
 import type { FeedSession } from './feed-session';
 import type { RenderContext, RtIndex } from './render-context';
@@ -61,7 +62,7 @@ function renderPage(
   ctx: RenderContext,
   rt: () => RtIndex,
   state: PageState
-): string {
+): TreePage | string {
   switch (state.type) {
     case 'home':
       return renderFeedPage(ctx);

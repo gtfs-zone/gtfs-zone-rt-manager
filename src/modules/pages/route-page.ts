@@ -8,7 +8,8 @@ import { CONFIG } from '../../config';
 import { renderScrollbox } from 'gtfs-zone-web-common/ui/scrollbox';
 import type { Route } from 'gtfs-zone-web-common/gtfs/scheduled';
 import type { PageState } from '../../types/page-state';
-import { renderRoutePage as renderSharedRoutePage } from 'gtfs-zone-web-common/gtfs/route-page';
+import { routePage } from 'gtfs-zone-web-common/gtfs/route-page';
+import type { TreePage } from 'gtfs-zone-web-common/gtfs/tree-page';
 import {
   cappedNote,
   countBadge,
@@ -163,12 +164,14 @@ export function renderRoutePage(
   ctx: RenderContext,
   rt: RtIndex,
   state: Extract<PageState, { type: 'route' }>
-): string {
-  return renderSharedRoutePage(ctx, rt, state.route_id, {
+): TreePage {
+  return routePage(ctx, rt, state.route_id, {
     ...RT_PAGE_HOOKS,
     directionExtra: (routeId, directionId) =>
       renderTrips(ctx, routeId, directionId),
-    routeExtra: (route) => renderServices(ctx, route),
-    vehicleCountLabel: t('page.trackersWithFix'),
+    extraSections: (route) => {
+      const body = renderServices(ctx, route);
+      return body ? [{ body }] : [];
+    },
   });
 }

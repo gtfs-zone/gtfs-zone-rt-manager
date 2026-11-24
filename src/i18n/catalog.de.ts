@@ -149,7 +149,6 @@ export const de: Translation<typeof en> = {
   'page.trips': 'Fahrten',
   'page.noTrips': 'Keine Fahrten in dieser Richtung.',
   'page.unassignedCount': '{count} nicht zugewiesen',
-  'page.trackersWithFix': 'Tracker mit Position',
   'alert.noWindow':
     'Kein Zeitraum festgelegt: Die Meldung wird veröffentlicht, solange sie besteht.',
   'alert.from': 'Von',
