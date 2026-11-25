@@ -533,9 +533,12 @@ export class AppState extends ValidatedFocusController<
           ]);
         };
       }
-    } else if (state.type === 'trip' && !session.rules) {
-      // The trip page lists what is assigned to it, and an empty rule map
-      // would otherwise read as "nothing is".
+    } else if (
+      (state.type === 'trip' || state.type === 'route') &&
+      !session.rules
+    ) {
+      // The trip page and the route's Trips list show what is assigned, and
+      // an empty rule map would otherwise read as "nothing is".
       load = async () => this.refreshRules();
     } else if (
       state.type === 'alert' &&
@@ -547,17 +550,21 @@ export class AppState extends ValidatedFocusController<
       if (Number.isFinite(id)) {
         load = async () => session.setAlertDetail(await getAlert(id));
       }
-    } else if (state.type === 'home' && session.feed) {
-      // A feed linked now may still have upload history from when it was
-      // hosted, so this is asked for regardless of the current source kind.
+    } else if (
+      (state.type === 'home' || state.type === 'schedule') &&
+      session.feed
+    ) {
+      // The Schedule page lists upload history. A feed linked now may still
+      // have some from when it was hosted, so this is asked for regardless of
+      // the current source kind.
       const feed = session.feed;
       const needsUploads = session.uploads === undefined;
       // Sharing is a modal over whatever page is open, so its rows are fetched
       // with the feed rather than on the way in: opening it should not be a
       // round trip.
       const needsMembers = !session.members;
-      // The feed page's assignment counts need the whole rule set too, or
-      // they read zero on first paint instead of "—".
+      // The Schedule page's assignment count needs the whole rule set too, or
+      // it reads zero on first paint instead of "-".
       const needsRules = !session.rules;
       if (needsUploads || needsMembers || needsRules) {
         load = async () => {

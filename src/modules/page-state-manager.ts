@@ -1,7 +1,23 @@
 import { PageStateManager } from 'gtfs-zone-web-common/ui/page-state-manager';
 import { createPageStateCodec } from 'gtfs-zone-web-common/ui/page-state-schema';
 import type { BreadcrumbItem } from 'gtfs-zone-web-common/ui/breadcrumb-trail';
+import { TREE_PAGE_SPECS } from 'gtfs-zone-web-common/gtfs/tree-location';
 import type { ModalState, PageLocation, PageState } from '../types/page-state';
+
+/**
+ * Rewrites retired links: the alerts modal is now the Service alerts page, and
+ * a vehicle no longer carries its tracker.
+ */
+function migrate(params: URLSearchParams): URLSearchParams {
+  if (params.get('modal') === 'alerts') {
+    params.delete('modal');
+    params.set('type', 'service_alerts');
+  }
+  if (params.get('type') === 'vehicle') {
+    params.delete('tracker');
+  }
+  return params;
+}
 
 /**
  * The hash names the page with an explicit `type` param. An unknown type, such
@@ -10,20 +26,13 @@ import type { ModalState, PageLocation, PageState } from '../types/page-state';
 const pageStateCodec = createPageStateCodec<PageLocation, ModalState>({
   typeParam: 'type',
   pages: {
+    ...TREE_PAGE_SPECS,
     tracker: { tracker_id: 'tracker' },
-    vehicle: { tracker_id: 'tracker', vehicle_key: 'vehicle' },
-    alert: { alert_id: 'alert' },
-    route: { route_id: 'route' },
-    stop: { stop_id: 'stop' },
-    trip: {
-      trip_id: 'trip',
-      route_id: { param: 'route', optional: true },
-    },
   },
   modals: {
-    alerts: {},
     help: { page: { param: 'modal_page', optional: true } },
   },
+  migrate,
 });
 
 export type AppPageStateManager = PageStateManager<

@@ -15,17 +15,22 @@ import type { RtPageHooks } from 'gtfs-zone-web-common/gtfs/rt-page';
 import type { PageState } from '../types/page-state';
 import type { VehiclePosition } from '../map-controller';
 import type { FeedSession } from './feed-session';
+import { vehicleLocation } from './vehicle-location';
 
 export type RenderContext = SharedRenderContext<PageState, FeedSession>;
 
 /** The live index, over this app's vehicles rather than the bare GTFS-RT ones. */
 export type RtIndex = SharedRtIndex<VehiclePosition>;
 
-/** How the shared route and stop pages link a vehicle (its tracker) and a trip. */
-export const RT_PAGE_HOOKS: RtPageHooks<PageState, VehiclePosition> = {
-  vehicleLink: (v) => ({ type: 'tracker', tracker_id: v.trackerId }),
-  tripLink: (loc) =>
-    loc.trip_id
-      ? { type: 'trip', trip_id: loc.trip_id, route_id: loc.route_id }
-      : undefined,
-};
+/**
+ * How the shared tree pages link a vehicle (its tracker, or the vehicle page
+ * for a fleet) and a trip.
+ */
+export function rtPageHooks(
+  session: FeedSession
+): RtPageHooks<PageState, VehiclePosition> {
+  return {
+    vehicleLink: (v) => vehicleLocation(session.vehicles.values(), v),
+    tripLink: (loc) => loc,
+  };
+}

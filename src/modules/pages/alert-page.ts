@@ -22,20 +22,23 @@ import {
   ALERT_LEVEL_LABELS,
   selectorLevel,
 } from 'gtfs-zone-web-common/gtfs/alerts';
-import { renderAlertPage as renderRtAlertPage } from 'gtfs-zone-web-common/gtfs/alert-page';
+import { alertPage } from 'gtfs-zone-web-common/gtfs/alert-page';
+import {
+  listSection,
+  type TreePage,
+  type TreeSection,
+} from 'gtfs-zone-web-common/gtfs/tree-page';
 import type { RenderContext } from '../render-context';
 import {
   emptyState,
   entityRow,
   entityRowList,
-  rowSection,
 } from 'gtfs-zone-web-common/gtfs/entity-row';
 import { actionButton, formatIso } from '../managed-render';
 import {
   escHtml,
   prop,
   propList,
-  section,
 } from 'gtfs-zone-web-common/gtfs/entity-render';
 import { t } from '../../i18n/messages';
 
@@ -197,67 +200,95 @@ function managedIsActive(alert: Alert, now = Date.now()): boolean {
 }
 
 /** The managed alert: the row this app owns and publishes. */
-function renderManagedAlertPage(ctx: RenderContext, alert: Alert): string {
+function managedAlertPage(ctx: RenderContext, alert: Alert): TreePage {
   const active = managedIsActive(alert);
-  return `
-    <div class="space-y-4">
-      <div class="space-y-2">
-        <div class="flex items-center gap-2">
+  return {
+    eyebrow: t('crumb.alert'),
+    title: alert.header_text || t('alerts.fallback', { id: alert.id }),
+    titleExtra: active
+      ? `<span class="badge badge-warning badge-xs">${t('alert.active')}</span>`
+      : `<span class="badge badge-ghost badge-xs">${t('alert.notActive')}</span>`,
+    sections: [
+      {
+        body: `<div class="space-y-2">
+          <div class="flex flex-wrap gap-2">
+            ${actionButton('alert:edit', String(alert.id), t('common.edit'))}
+            ${actionButton('alert:delete', String(alert.id), t('common.delete'), 'btn-outline btn-error')}
+          </div>
           ${
-            active
-              ? `<span class="badge badge-warning badge-xs">${t('alert.active')}</span>`
-              : `<span class="badge badge-ghost badge-xs">${t('alert.notActive')}</span>`
+            alert.description_text
+              ? `<p class="text-sm whitespace-pre-wrap">${escHtml(alert.description_text)}</p>`
+              : ''
           }
-        </div>
-        <h2 class="text-lg font-semibold leading-tight">${escHtml(alert.header_text)}</h2>
-        <div class="flex flex-wrap gap-2">
-          ${actionButton('alert:edit', String(alert.id), t('common.edit'))}
-          ${actionButton('alert:delete', String(alert.id), t('common.delete'), 'btn-outline btn-error')}
-        </div>
-        ${
-          alert.description_text
-            ? `<p class="text-sm whitespace-pre-wrap">${escHtml(alert.description_text)}</p>`
-            : ''
-        }
-        ${
-          alert.url
-            ? `<p class="text-xs"><a href="${escHtml(alert.url)}" target="_blank" rel="noopener"
-                 class="link break-all">${escHtml(alert.url)}</a></p>`
-            : ''
-        }
-      </div>
-
-      ${section(
-        t('alert.properties'),
-        propList([
-          prop(t('alert.cause'), escHtml(alert.cause ?? '—')),
-          prop(t('alert.effect'), escHtml(alert.effect ?? '—')),
-          prop(t('alert.severity'), escHtml(alert.severity_level ?? '—')),
-        ])
-      )}
-
-      ${section(t('alert.window'), renderManagedWindow(alert))}
-      ${rowSection(
-        t('alert.affects'),
-        alert.entity_count,
-        `<div class="space-y-2">
+          ${
+            alert.url
+              ? `<p class="text-xs"><a href="${escHtml(alert.url)}" target="_blank" rel="noopener"
+                   class="link break-all">${escHtml(alert.url)}</a></p>`
+              : ''
+          }
+        </div>`,
+      },
+      {
+        title: t('alert.properties'),
+        body: propList([
+          prop(t('alert.cause'), escHtml(alert.cause ?? '-')),
+          prop(t('alert.effect'), escHtml(alert.effect ?? '-')),
+          prop(t('alert.severity'), escHtml(alert.severity_level ?? '-')),
+        ]),
+      },
+      { title: t('alert.window'), body: renderManagedWindow(alert) },
+      {
+        title: t('alert.affects'),
+        body: `<div class="space-y-2">
           ${renderAffects(ctx, alert)}
           ${actionButton('entity:add', String(alert.id), t('alert.addEntity'))}
-        </div>`
-      )}
-    </div>`;
+        </div>`,
+      },
+    ],
+  };
 }
 
-export function renderAlertPage(
+/** The managed alert, else the live payload's alert, which has its own id space. */
+export function managedOrRtAlertPage(
   ctx: RenderContext,
   state: Extract<PageState, { type: 'alert' }>
-): string {
+): TreePage {
   const managed = ctx.session.serviceAlerts.get(state.alert_id);
-  if (managed) {
-    return renderManagedAlertPage(ctx, managed);
-  }
+  return managed
+    ? managedAlertPage(ctx, managed)
+    : alertPage(ctx, state.alert_id);
+}
 
-  // Not one of this feed's rows. It may still be in the live payload, which is
-  // a different object with its own id space.
-  return renderRtAlertPage(ctx, state.alert_id);
+/**
+ * The feed's managed alerts for the Service alerts node, newest first: an
+ * alert is written about something happening now, so the most recent one is
+ * the one being asked about.
+ */
+export function managedAlertsSection(ctx: RenderContext): TreeSection {
+  const alerts = [...ctx.session.serviceAlerts.values()].sort(
+    (a, b) => b.id - a.id
+  );
+  return listSection(
+    t('alerts.title'),
+    {
+      name: 'managed-alerts',
+      items: alerts,
+      row: (alert) =>
+        entityRow(ctx, {
+          state: { type: 'alert', alert_id: String(alert.id) },
+          label: alert.header_text || t('alerts.fallback', { id: alert.id }),
+          sublabel: t('alerts.entities', { count: alert.entity_count }),
+        }),
+      searchText: (alert) => alert.header_text,
+      empty: t('alerts.none'),
+    },
+    {
+      body: `<div class="pb-1">${actionButton('alert:new', '', t('alerts.new'), 'btn-primary')}</div>`,
+    }
+  );
+}
+
+/** What the navbar badge says: the managed alerts on the selected feed. */
+export function alertsBadgeCount(ctx: RenderContext): number {
+  return ctx.session.feed ? ctx.session.serviceAlerts.size : 0;
 }

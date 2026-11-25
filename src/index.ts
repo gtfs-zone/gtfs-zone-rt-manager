@@ -45,7 +45,7 @@ import {
   calendarBadgeCount,
   showCalendarModal,
 } from './modules/calendar-modal';
-import { alertsBadgeCount, showAlertsModal } from './modules/alerts-modal';
+import { alertsBadgeCount } from './modules/pages/alert-page';
 import { showShareModal } from './modules/share-modal';
 import { personLabel } from './modules/managed-render';
 import { renderNavbarActions } from 'gtfs-zone-web-common/ui/navbar-actions';
@@ -194,8 +194,8 @@ const appState = new AppState(session, {
 const actions = new Actions(appState, session);
 
 // ─── Modals ───────────────────────────────────────────────────────────────────
-// The two modals worth linking to live in the hash, so the router is what opens
-// and closes them: every other path — a button, a shortcut, Escape, the back
+// The guide lives in the hash, so the router is what opens and closes it:
+// every other path — a button, a shortcut, Escape, the back
 // button — goes through a page state rather than calling `showModal`. The
 // calendar, sharing and the feed switcher are not routed: the first two hold
 // state the hash does not carry, and the third edits the selection, which is in
@@ -203,13 +203,6 @@ const actions = new Actions(appState, session);
 // The viewer needs the registry before the router can open the guide.
 setHelpPages(HELP_PAGES, HELP_GROUP_ORDER);
 const modalRouter = createModalRouter<ModalState>(appState.pages);
-modalRouter.register('alerts', () =>
-  showAlertsModal({
-    ctx: { session, href: (state) => appState.hrefFor(state) },
-    navigate: (state) => appState.setFocus(state),
-    action: (action, arg) => void actions.run(action, arg),
-  })
-);
 modalRouter.register('help', (modal) =>
   showRoutedHelpModal(appState.pages, modal.page)
 );
@@ -304,13 +297,14 @@ document.getElementById('share-btn')?.addEventListener('click', () => {
 });
 
 // ─── Alerts ───────────────────────────────────────────────────────────────────
-// The flat list of managed alerts, and the way to write another one. Routed, so
-// the button names a state and the router opens the modal it names.
+// The button opens the Service alerts node, which lists the managed alerts.
 const alertsBadge = document.getElementById('alerts-badge')!;
 
 document
   .getElementById('alerts-btn')
-  ?.addEventListener('click', () => appState.openModal({ type: 'alerts' }));
+  ?.addEventListener('click', () =>
+    appState.setFocus({ type: 'service_alerts' })
+  );
 
 // ─── Guide ────────────────────────────────────────────────────────────────────
 document
@@ -335,7 +329,10 @@ setHelpRuntimeData({
 
 /** The badge: the feed's managed alerts, hidden while there are none. */
 function syncAlertsBadge(): void {
-  const count = alertsBadgeCount(session);
+  const count = alertsBadgeCount({
+    session,
+    href: (state) => appState.hrefFor(state),
+  });
   alertsBadge.textContent = count ? String(count) : '';
   alertsBadge.classList.toggle('hidden', !count);
 }

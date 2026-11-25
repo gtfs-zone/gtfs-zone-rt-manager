@@ -29,27 +29,13 @@ export const CONFIG = {
   MAP_APPEARANCE_KEY: 'ym.map.appearance',
   SELECTED_FEED_KEY: 'ym.feed',
 
-  // Trips listed on a route page before the list is capped. A busy route has
-  // thousands; the page says how many it left out.
-  ROUTE_TRIP_LIST_MAX: 200,
-
   // Rules listed on the assignments page before the list is capped.
   RULE_LIST_MAX: 200,
-
-  // Routes listed in the feed page's Routes scrollbox before it is capped. The
-  // panel rebuilds every row on each realtime poll, so a feed with thousands of
-  // routes is capped and points at the search box.
-  ROUTE_LIST_MAX: 200,
 
   // Places listed on the stops page before it is capped. The only list page
   // that caps: a large feed has tens of thousands of stops, and the panel
   // rebuilds every row on each realtime poll.
   STOP_LIST_MAX: 1000,
-
-  // Services drawn on the services page before the chart is capped. A chart
-  // row is a whole table row of cells, so a feed with thousands of one-day
-  // services would render hundreds of thousands of them.
-  SERVICE_LIST_MAX: 200,
 
   // The first day of a displayed week, in `Date.getUTCDay()` numbering, so 0
   // is Sunday. Display only: `WEEKDAY_KEYS` stays Monday-first because it
