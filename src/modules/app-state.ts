@@ -22,6 +22,7 @@ import type { PageState } from '../types/page-state';
 import type { BreadcrumbItem } from 'gtfs-zone-web-common/ui/breadcrumb-trail';
 import type { FocusHooks } from 'gtfs-zone-web-common/ui/focus-controller';
 import { ValidatedFocusController } from 'gtfs-zone-web-common/ui/focus-controller';
+import { prepareTreeLocation } from 'gtfs-zone-web-common/gtfs/breadcrumbs';
 import { sameLocation } from 'gtfs-zone-web-common/ui/page-state-manager';
 import type { Feed, LoadStatus, Me } from '../types/api';
 import type { VehiclePosition } from '../map-controller';
@@ -109,13 +110,20 @@ export class AppState extends ValidatedFocusController<
     super(createPageStateManager(), hooks, {
       breadcrumbs: (state) => buildBreadcrumbs(session, state),
       validate: (state) => validateState(session, state),
+      prepare: (state) =>
+        state.type === 'tracker'
+          ? undefined
+          : prepareTreeLocation(session.scheduledFeed, state),
     });
     this.session = session;
 
     // The parsed feed is the last thing a linked route/stop/trip was waiting
     // for, and the first thing that can invalidate a focus carried over from
     // the previous feed.
-    session.addEventListener('scheduleloaded', () => this.onScheduleLoaded());
+    session.addEventListener(
+      'scheduleloaded',
+      () => void this.onScheduleLoaded()
+    );
   }
 
   /**
@@ -705,7 +713,12 @@ export class AppState extends ValidatedFocusController<
     }
   }
 
-  private onScheduleLoaded(): void {
+  private async onScheduleLoaded(): Promise<void> {
+    // The schedule mirrors only the trips something asked for, so a linked or
+    // current trip is fetched before either is checked.
+    await Promise.all(
+      [this.pendingFocus, this.focus].map((s) => s && this.pages.prepare(s))
+    );
     // A focus carried over from a previous feed almost never names an object in
     // this one, and rendering an object page for something the feed does not
     // describe is worse than going home. Only now may a link be called dead.
