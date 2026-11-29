@@ -190,13 +190,18 @@ export class MapController extends RtMapController<
         return;
 
       case 'alert':
-        // A managed alert has no geometry of its own. Nothing to highlight or
-        // fly to; the camera stays where the reader left it.
+      case 'schedule':
+      case 'feed_info':
+      case 'agency':
+      case 'vehicle_positions':
+      case 'trip_updates':
+      case 'service_alerts':
+        // No geometry of their own: the camera stays where the reader left it.
         this.focusNone();
         return;
 
       case 'trip': {
-        const path = this.tripPath(state.trip_id);
+        const path = state.trip_id ? this.tripPath(state.trip_id) : null;
         this.tripShapes = path ? [path] : [];
         this.drawnTripKey = '';
         this.drawTripShape();

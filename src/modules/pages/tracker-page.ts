@@ -21,11 +21,11 @@ import type { Tracker } from '../../types/api';
 import type { PageState } from '../../types/page-state';
 import type { VehiclePosition } from '../../map-controller';
 import type { RenderContext } from '../render-context';
-import {
-  entityRow,
-  entityRowList,
-  rowSection,
-} from 'gtfs-zone-web-common/gtfs/entity-row';
+import { entityRow, entityRowList } from 'gtfs-zone-web-common/gtfs/entity-row';
+import type {
+  TreePage,
+  TreeSection,
+} from 'gtfs-zone-web-common/gtfs/tree-page';
 import {
   actionButton,
   describeRecurrence,
@@ -41,7 +41,6 @@ import {
   missing,
   prop,
   propList,
-  section,
 } from 'gtfs-zone-web-common/gtfs/entity-render';
 import { t } from '../../i18n/messages';
 import { vehicleProps } from 'gtfs-zone-web-common/gtfs/vehicle-props';
@@ -154,21 +153,24 @@ export function renderVehicle(
  * silently hiding the other forty-nine. A fleet is a list of rows, each opening
  * that vehicle's own page; a single vehicle is the tracker and is shown inline.
  */
-function renderPosition(
+function positionSection(
   ctx: RenderContext,
   positions: VehiclePosition[]
-): string {
+): TreeSection {
   if (positions.length === 0) {
-    return section(
-      t('page.position'),
-      `<p class="text-xs opacity-60">${t('tracker.notReporting', {
+    return {
+      title: t('page.position'),
+      body: `<p class="text-xs opacity-60">${t('tracker.notReporting', {
         seconds: Math.round(CONFIG.TRACKER_STALE_MS / 1000),
-      })}</p>`
-    );
+      })}</p>`,
+    };
   }
 
   if (positions.length === 1) {
-    return section(t('page.position'), renderVehicle(ctx, positions[0]));
+    return {
+      title: t('page.position'),
+      body: renderVehicle(ctx, positions[0]),
+    };
   }
 
   const feed = ctx.session.scheduledFeed;
@@ -199,22 +201,14 @@ function renderPosition(
               formatRelative(position.timestamp * 1000)
             )}</span>`;
       return entityRow(ctx, {
-        state: {
-          type: 'vehicle',
-          tracker_id: position.trackerId,
-          vehicle_key: position.key,
-        },
+        state: { type: 'vehicle', vehicle_key: position.key },
         label: position.label || position.vehicleId,
         ...(sublabel ? { sublabel } : {}),
         badgeHtml: age,
       });
     });
 
-  return rowSection(
-    t('tracker.vehicles'),
-    positions.length,
-    entityRowList(rows, '')
-  );
+  return { title: t('tracker.vehicles'), body: entityRowList(rows, '') };
 }
 
 /**
@@ -225,13 +219,16 @@ function renderPosition(
  * schedule has lost still lists, as its bare id: a feed can be reloaded out
  * from under a rule, and that is exactly when somebody needs to see it.
  */
-function renderAssignments(ctx: RenderContext, trackerId: string): string {
+function assignmentsSection(
+  ctx: RenderContext,
+  trackerId: string
+): TreeSection {
   const session = ctx.session;
   if (!session.rules) {
-    return section(
-      t('trip.assignments'),
-      `<p class="text-xs opacity-60">${t('common.loading')}</p>`
-    );
+    return {
+      title: t('trip.assignments'),
+      body: `<p class="text-xs opacity-60">${t('common.loading')}</p>`,
+    };
   }
 
   const rules = [...session.rules.values()].filter(
@@ -260,52 +257,58 @@ function renderAssignments(ctx: RenderContext, trackerId: string): string {
     });
   });
 
-  return rowSection(
-    t('trip.assignments'),
-    rules.length,
-    entityRowList(rows, t('tracker.noAssignments'))
-  );
+  return {
+    title: t('trip.assignments'),
+    body: entityRowList(rows, t('tracker.noAssignments')),
+  };
 }
 
-export function renderTrackerPage(
+export function trackerPage(
   ctx: RenderContext,
   state: Extract<PageState, { type: 'tracker' }>
-): string {
+): TreePage {
+  const eyebrow = t('crumb.tracker');
   const tracker = ctx.session.trackers.get(state.tracker_id);
   if (!tracker) {
     // An empty map is the list not having arrived, which is exactly what
     // `breadcrumbs.validateState` lets through; saying "not in the feed" for
     // one round trip contradicts it.
-    if (ctx.session.trackers.size === 0) {
-      return `<p class="text-sm opacity-60">${t('page.loadingTrackers')}</p>`;
-    }
-    return missing(t('page.tracker', { id: state.tracker_id }));
+    return {
+      eyebrow,
+      title: state.tracker_id,
+      sections: [
+        {
+          body:
+            ctx.session.trackers.size === 0
+              ? `<p class="text-sm opacity-60">${t('page.loadingTrackers')}</p>`
+              : missing(t('page.tracker', { id: state.tracker_id })),
+        },
+      ],
+    };
   }
 
   const positions = ctx.session.vehiclesFor(tracker.id);
 
-  return `
-    <div class="space-y-4">
-      <div class="space-y-1">
-        <h2 class="text-lg font-semibold leading-tight">${escHtml(tracker.nickname)}</h2>
-        <p class="text-xs opacity-60 flex items-center gap-2">
-          ${livenessBadge(trackerLiveness(ctx.session, tracker.id))}
-        </p>
-      </div>
-
-      <div class="flex flex-wrap gap-2">
-        ${actionButton('tracker:edit', tracker.id, t('tracker.rename'))}
-        ${actionButton('tracker:delete', tracker.id, t('common.delete'), 'btn-outline btn-error')}
-      </div>
-
-      ${renderPosition(ctx, positions)}
-      ${renderAssignments(ctx, tracker.id)}
-      ${section(
-        t('tracker.provisioning'),
-        `<div class="space-y-2">
+  return {
+    eyebrow,
+    title: tracker.nickname,
+    titleExtra: livenessBadge(trackerLiveness(ctx.session, tracker.id)),
+    sections: [
+      {
+        body: `<div class="flex flex-wrap gap-2">
+          ${actionButton('tracker:edit', tracker.id, t('tracker.rename'))}
+          ${actionButton('tracker:delete', tracker.id, t('common.delete'), 'btn-outline btn-error')}
+        </div>`,
+      },
+      positionSection(ctx, positions),
+      assignmentsSection(ctx, tracker.id),
+      {
+        title: t('tracker.provisioning'),
+        body: `<div class="space-y-2">
           ${actionButton('tracker:provision', tracker.id, t('tracker.showQr'), 'btn-primary')}
           ${renderDeviceKey(ctx, tracker)}
-        </div>`
-      )}
-    </div>`;
+        </div>`,
+      },
+    ],
+  };
 }

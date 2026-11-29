@@ -1,45 +1,34 @@
 /**
- * The feed page: identity, children, then facts.
+ * The feed's pages: Home (the feed itself), plus what the Schedule page and
+ * the three realtime nodes add to the shared tree pages.
  *
- * gtfs-zone-rt-manager's own page. gtfs-zone-rt-viewer shows a feed status page here; this repo
- * is a manager, so the no-focus page is the feed itself.
+ * Home names the feed, then its trackers, then the four tree nodes. The facts
+ * about where the schedule comes from live on the Schedule page, and each
+ * published realtime URL on its own node.
  *
- * The order is the point. The feed names itself, then the two things that hang
- * off it — its trackers and its routes, each a scrollbox rather than a page —
- * and only then the facts about where its schedule comes from and what it
- * publishes. A reader arriving here wants an object, not a report.
- *
- * The facts are two sections and no more. `GTFS Scheduled` is everything about
- * the schedule: where it comes from, what the loader last made of it, and the
- * uploads it has kept. `GTFS Realtime Endpoints` is what this feed publishes.
- * The sibling apps open from whichever of the two they consume — the editor
- * edits the schedule, the visualizer reads the realtime endpoints — so neither
- * is a section of its own.
- *
- * What this browser parsed out of the zip is deliberately not reported here.
- * gtfs-zone-rt-api's load and this browser's parse can legitimately disagree, and the
- * page used to print both sets of counts side by side and leave the reader to
- * notice; the map draws one of them and `renderScheduledStatus` says when the
- * other has not arrived, which is the same information without the table.
+ * What this browser parsed out of the zip is deliberately not reported next
+ * to gtfs-zone-rt-api's load: the two can legitimately disagree, and the shared
+ * Schedule page reports the parse.
  */
 
 import { CONFIG } from '../../config';
-import { renderScrollbox } from 'gtfs-zone-web-common/ui/scrollbox';
 import type { Feed, GtfsUpload } from '../../types/api';
 import type { RenderContext } from '../render-context';
 import {
   escHtml,
   prop,
   propList,
-  routeBadge,
-  section,
 } from 'gtfs-zone-web-common/gtfs/entity-render';
+import { entityRow, entityRowList } from 'gtfs-zone-web-common/gtfs/entity-row';
 import {
-  cappedNote,
-  entityRow,
-  entityRowList,
-  rowSection,
-} from 'gtfs-zone-web-common/gtfs/entity-row';
+  listSection,
+  type TreePage,
+  type TreeSection,
+} from 'gtfs-zone-web-common/gtfs/tree-page';
+import {
+  treeNodeRows,
+  type TreeNodeState,
+} from 'gtfs-zone-web-common/gtfs/realtime-node-page';
 import {
   actionButton,
   isoWithAge,
@@ -52,7 +41,6 @@ import { resolveRealtimeUrl } from 'gtfs-zone-web-common/gtfs/feed-url-resolve';
 import { renderEndpointUrl } from 'gtfs-zone-web-common/gtfs/endpoint-status';
 import { isHosted, publicScheduleUrl, sourceLabel } from '../feed-source';
 import { formatBytes } from 'gtfs-zone-web-common/gtfs/feed-download';
-import { routeSortKey } from 'gtfs-zone-web-common/gtfs/route-sort';
 import { assignmentCounts } from '../service-catalog';
 import { t } from '../../i18n/messages';
 
@@ -78,127 +66,12 @@ function docsTooltip(url: string, content: string): string {
       rel="noopener noreferrer">(?)</a></span>`;
 }
 
-/**
- * An external link, shown as the URL itself so it can be read and copied.
- *
- * `resolve` is for the realtime rows alone: those are stored as bare paths so a
- * link works in whichever environment opens it, and only they resolve against
- * the RT base. A schedule URL is already absolute — whatever its author typed,
- * or the one this app publishes — and is shown as it stands.
- */
-function urlRow(label: string, url: string, resolve = false): string {
-  return prop(
-    label,
-    renderEndpointUrl(url, resolve ? { rtBase: CONFIG.RT_BASE } : {})
-  );
+/** A schedule URL, shown as the URL itself so it can be read and copied. */
+function urlRow(label: string, url: string): string {
+  return prop(label, renderEndpointUrl(url));
 }
 
-// ─── The children ────────────────────────────────────────────────────────────
-
-/**
- * Where the zip is up to. The managed half of the page works without it, so
- * "still downloading" and "did not load" are states this page renders in, not
- * reasons to render nothing.
- */
-function renderScheduledStatus(ctx: RenderContext): string {
-  const session = ctx.session;
-  if (session.scheduleError) {
-    return `<div class="alert alert-warning alert-sm text-xs">
-      <span>${t('feed.scheduleFailed', { error: escHtml(session.scheduleError) })}</span>
-    </div>`;
-  }
-  if (!session.scheduledFeed) {
-    return `<p class="text-xs opacity-60">${t('feed.downloading')}</p>`;
-  }
-  return '';
-}
-
-/**
- * Every tracker on the feed, reporting or not.
- *
- * A tracker with no fix has no coordinates and so is not on the map at all,
- * which makes this list the only place it exists. The liveness badge on each
- * row is what the page's old fleet summary counted; a reader asking "how many
- * are quiet" reads the badges rather than a number that agrees with them.
- */
-function renderTrackers(ctx: RenderContext): string {
-  const trackers = [...ctx.session.trackers.values()].sort((a, b) =>
-    a.nickname.localeCompare(b.nickname)
-  );
-
-  const rows = trackers.map((tracker) =>
-    entityRow(ctx, {
-      state: { type: 'tracker', tracker_id: tracker.id },
-      label: tracker.nickname,
-      badgeHtml: livenessBadge(trackerLiveness(ctx.session, tracker.id)),
-    })
-  );
-
-  return rowSection(
-    t('feed.trackers'),
-    trackers.length,
-    `${renderScrollbox(entityRowList(rows, t('feed.noTrackers')))}
-     <div class="pt-1">${actionButton('tracker:new', '', t('feed.newTracker'))}</div>`
-  );
-}
-
-/**
- * The feed's routes, in the order the map paints them.
- *
- * Same sort key as the layers, so the panel's order and the map's stacking
- * agree about which routes are the important ones, and descending so the one
- * that paints on top reads first.
- */
-function renderRoutes(ctx: RenderContext): string {
-  const feed = ctx.session.scheduledFeed;
-  if (!feed) {
-    return rowSection(t('feed.routes'), 0, renderScheduledStatus(ctx));
-  }
-
-  const routes = [...feed.routes.values()].sort((a, b) => {
-    const keyA = routeSortKey(
-      a.raw.route_type,
-      (feed.tripsByRoute.get(a.id) ?? []).length
-    );
-    const keyB = routeSortKey(
-      b.raw.route_type,
-      (feed.tripsByRoute.get(b.id) ?? []).length
-    );
-    if (keyA !== keyB) {
-      return keyB - keyA;
-    }
-    return (a.short_name || a.long_name || a.id).localeCompare(
-      b.short_name || b.long_name || b.id
-    );
-  });
-
-  const shown = routes.slice(0, CONFIG.ROUTE_LIST_MAX);
-  const rows = shown.map((route) => {
-    const tripIds = (feed.tripsByRoute.get(route.id) ?? []).map(
-      (t) => t.trip_id
-    );
-    const counts = assignmentCounts(ctx.session, tripIds);
-    return entityRow(ctx, {
-      state: { type: 'route', route_id: route.id },
-      // The badge already carries the route's colour, so the row's dot would
-      // say the same thing twice.
-      leadHtml: routeBadge(ctx, route),
-      label: route.long_name || route.short_name || route.id,
-      badge: counts
-        ? t('feed.assigned', { assigned: counts.assigned, total: counts.total })
-        : t('feed.trips', { count: tripIds.length }),
-    });
-  });
-
-  return rowSection(
-    t('feed.routes'),
-    routes.length,
-    `${renderScrollbox(entityRowList(rows, t('feed.noRoutes')))}
-     ${cappedNote(routes.length, shown.length)}`
-  );
-}
-
-// ─── GTFS Scheduled ──────────────────────────────────────────────────────────
+// ─── Uploads ─────────────────────────────────────────────────────────────────
 
 /** Who uploaded it, if the members list happens to name them. */
 function uploaderLabel(ctx: RenderContext, upload: GtfsUpload): string {
@@ -308,7 +181,7 @@ function renderHistory(ctx: RenderContext, feed: Feed): string {
  * `next_retry_at` with a value is the difference between a load that failed and
  * gave up and one that failed and is coming back.
  */
-function renderScheduled(ctx: RenderContext, feed: Feed): string {
+function scheduledSection(ctx: RenderContext, feed: Feed): TreeSection {
   const hosted = isHosted(feed);
   const published = publicScheduleUrl(feed);
   const current = feed.current_upload;
@@ -366,9 +239,10 @@ function renderScheduled(ctx: RenderContext, feed: Feed): string {
 
   const editor = new URLSearchParams({ load: published ?? '' });
 
-  return section(
-    'GTFS Scheduled',
-    `<div class="space-y-2">
+  return {
+    title: 'GTFS Scheduled',
+    titleExtra: docsTooltip(SCHEDULE_REFERENCE_URL, SCHEDULE_TOOLTIP),
+    body: `<div class="space-y-2">
       ${
         load?.error_message
           ? `<div class="alert alert-error alert-sm text-xs"><span>${escHtml(
@@ -392,69 +266,116 @@ function renderScheduled(ctx: RenderContext, feed: Feed): string {
       </div>
       ${renderHistory(ctx, feed)}
     </div>`,
-    docsTooltip(SCHEDULE_REFERENCE_URL, SCHEDULE_TOOLTIP)
+  };
+}
+
+// ─── Home ────────────────────────────────────────────────────────────────────
+
+/**
+ * Every tracker on the feed, reporting or not.
+ *
+ * A tracker with no fix has no coordinates and so is not on the map at all,
+ * which makes this list the only place it exists.
+ */
+function trackersSection(ctx: RenderContext): TreeSection {
+  const trackers = [...ctx.session.trackers.values()].sort((a, b) =>
+    a.nickname.localeCompare(b.nickname)
+  );
+  return listSection(
+    t('feed.trackers'),
+    {
+      name: 'trackers',
+      items: trackers,
+      row: (tracker) =>
+        entityRow(ctx, {
+          state: { type: 'tracker', tracker_id: tracker.id },
+          label: tracker.nickname,
+          badgeHtml: livenessBadge(trackerLiveness(ctx.session, tracker.id)),
+        }),
+      searchText: (tracker) => tracker.nickname,
+      empty: t('feed.noTrackers'),
+    },
+    {
+      body: `<div class="pb-1">${actionButton('tracker:new', '', t('feed.newTracker'))}</div>`,
+    }
   );
 }
 
-// ─── GTFS Realtime Endpoints ─────────────────────────────────────────────────
+/** Where the zip is up to, as Home's Schedule row says it. */
+function scheduleState(ctx: RenderContext): TreeNodeState {
+  const session = ctx.session;
+  const type = 'schedule';
+  if (session.scheduleError) {
+    return {
+      type,
+      state: t('feed.scheduleFailed', { error: session.scheduleError }),
+    };
+  }
+  if (session.scheduledFeed) {
+    return {
+      type,
+      state: t('feed.scheduleLoaded'),
+      since: session.scheduleLoadedAt ?? undefined,
+    };
+  }
+  return { type, state: t('feed.downloading') };
+}
+
+/** Whether the feed publishes a realtime node's endpoint. */
+function publishedState(
+  type: Exclude<TreeNodeState['type'], 'schedule'>,
+  url: string
+): TreeNodeState {
+  return {
+    type,
+    state: url ? t('feed.published') : t('feed.notPublished'),
+  };
+}
 
 /**
- * What this feed publishes, and the app that reads it.
- *
  * The visualizer link is built from the feed's own URLs rather than from
- * anything this app holds, so it keeps working for whoever it is sent to: viz
- * runs on somebody else's machine and has no way to reach an object here.
+ * anything this app holds, so it keeps working for whoever it is sent to.
  */
-function renderRealtime(feed: Feed): string {
-  // `static=` rather than `scheduled=`: viz renamed the param in `f54ae79` and
-  // reads the old name as a fallback, so the old spelling reaches both the
-  // deployed viz and a newer one.
+function viewerUrl(feed: Feed): string {
+  // `static=` rather than `scheduled=`: the deployed viz reads both.
   const viz = new URLSearchParams({
     static: publicScheduleUrl(feed) ?? '',
     rt_vp: resolveRealtimeUrl(feed.vehicle_positions_url, CONFIG.RT_BASE),
     rt_tu: resolveRealtimeUrl(feed.trip_updates_url, CONFIG.RT_BASE),
     rt_al: resolveRealtimeUrl(feed.service_alerts_url, CONFIG.RT_BASE),
   });
-
-  return section(
-    t('feed.endpoints'),
-    `${propList([
-      urlRow(t('feed.vehiclePositions'), feed.vehicle_positions_url, true),
-      urlRow(t('feed.tripUpdates'), feed.trip_updates_url, true),
-      urlRow(t('feed.serviceAlerts'), feed.service_alerts_url, true),
-    ])}
-    <div class="flex flex-wrap gap-2 pt-1">
-      <a class="btn btn-xs btn-outline" target="_blank" rel="noopener"
-         href="${escHtml(`${CONFIG.VIZ_BASE}/#${viz.toString()}`)}">${t('feed.openViewer')}</a>
-    </div>`,
-    docsTooltip(REALTIME_REFERENCE_URL, REALTIME_TOOLTIP)
-  );
+  return `${CONFIG.VIZ_BASE}/#${viz.toString()}`;
 }
-
-// ─── The feed row itself ─────────────────────────────────────────────────────
 
 /**
- * What this reader may do to the feed. Last, because it acts on the whole page
- * rather than on any one section of it.
- *
- * `can_manage` is the permission rather than the fact, so an admin working on
- * somebody else's feed gets the owner-only buttons and the owner's own
- * `is_owner` is not what decides it.
+ * What this reader may do to the feed. `can_manage` is the permission rather
+ * than the fact, so an admin working on somebody else's feed gets the
+ * owner-only buttons.
  */
-function renderActions(feed: Feed): string {
-  return section(
-    t('feed.feed'),
-    `<div class="flex flex-wrap gap-2">
+function actionsSection(feed: Feed): TreeSection {
+  return {
+    title: t('feed.feed'),
+    body: `<div class="flex flex-wrap gap-2">
       ${actionButton('feed:edit', '', t('common.edit'))}
       ${feed.can_manage ? actionButton('feed:delete', '', t('common.delete'), 'btn-outline btn-error') : ''}
-    </div>`
-  );
+      <a class="btn btn-xs btn-outline" target="_blank" rel="noopener"
+         href="${escHtml(viewerUrl(feed))}">${t('feed.openViewer')}</a>
+    </div>`,
+  };
 }
 
-export function renderFeedPage(ctx: RenderContext): string {
+export function feedHomePage(ctx: RenderContext): TreePage {
   const feed = ctx.session.feed;
   if (!feed) {
-    return `<p class="text-base-content/50 text-sm text-center py-8">${t('feed.noFeed')}</p>`;
+    return {
+      eyebrow: t('crumb.feed'),
+      title: t('feed.feed'),
+      sections: [
+        {
+          body: `<p class="text-base-content/50 text-sm text-center py-8">${t('feed.noFeed')}</p>`,
+        },
+      ],
+    };
   }
 
   const ownerName = feed.owner_name ?? t('feed.user', { id: feed.owner_id });
@@ -464,20 +385,60 @@ export function renderFeedPage(ctx: RenderContext): string {
       ? t('feed.mayManage', { name: ownerName })
       : ownerName;
 
-  return `
-    <div class="space-y-4">
-      <div class="space-y-1">
-        <h2 class="text-lg font-semibold leading-tight">${escHtml(feed.feed_name)}</h2>
-        <div class="flex items-center gap-2 text-xs opacity-70">
-          ${loadStatusBadge(feed.load, 'badge-xs')}
-          <span>${t('feed.ownedBy', { owner: escHtml(owner) })}</span>
-        </div>
-      </div>
+  return {
+    eyebrow: t('crumb.feed'),
+    title: feed.feed_name,
+    titleExtra: loadStatusBadge(feed.load, 'badge-xs'),
+    sections: [
+      {
+        body: `<p class="text-xs opacity-70">${t('feed.ownedBy', { owner: escHtml(owner) })}</p>`,
+      },
+      trackersSection(ctx),
+      {
+        body: treeNodeRows(ctx, [
+          scheduleState(ctx),
+          publishedState('vehicle_positions', feed.vehicle_positions_url),
+          publishedState('trip_updates', feed.trip_updates_url),
+          publishedState('service_alerts', feed.service_alerts_url),
+        ]),
+      },
+      actionsSection(feed),
+    ],
+  };
+}
 
-      ${renderTrackers(ctx)}
-      ${renderRoutes(ctx)}
-      ${renderScheduled(ctx, feed)}
-      ${renderRealtime(feed)}
-      ${renderActions(feed)}
-    </div>`;
+// ─── Schedule ────────────────────────────────────────────────────────────────
+
+/** What the Schedule page adds: the managed source, its load and its uploads. */
+export function scheduleSections(ctx: RenderContext): TreeSection[] {
+  const feed = ctx.session.feed;
+  return feed ? [scheduledSection(ctx, feed)] : [];
+}
+
+// ─── GTFS Realtime ───────────────────────────────────────────────────────────
+
+/** The URLs a realtime node's endpoint is published at. */
+const NODE_URLS = {
+  vehicle_positions: 'vehicle_positions_url',
+  trip_updates: 'trip_updates_url',
+  service_alerts: 'service_alerts_url',
+} as const;
+
+/**
+ * A realtime node's published URL. Stored as a bare path so a link works in
+ * whichever environment opens it, so it resolves against the RT base.
+ */
+export function publishedEndpoint(
+  ctx: RenderContext,
+  node: keyof typeof NODE_URLS
+): string {
+  const feed = ctx.session.feed;
+  const url = feed?.[NODE_URLS[node]];
+  if (!url) {
+    return `<p class="text-xs opacity-60">${t('feed.notPublished')}</p>`;
+  }
+  return `<div class="space-y-1">
+    ${propList([prop(t('feed.publishedAt'), renderEndpointUrl(url, { rtBase: CONFIG.RT_BASE }))])}
+    <p class="text-xs opacity-60">${t('feed.publishedNote')} ${docsTooltip(REALTIME_REFERENCE_URL, REALTIME_TOOLTIP)}</p>
+  </div>`;
 }

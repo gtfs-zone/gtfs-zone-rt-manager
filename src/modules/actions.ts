@@ -1096,7 +1096,11 @@ export class Actions {
       return focus.route_id;
     }
     if (focus.type === 'trip') {
-      return focus.route_id ?? feed?.trips.get(focus.trip_id)?.route_id ?? null;
+      return (
+        focus.route_id ??
+        (focus.trip_id ? feed?.trips.get(focus.trip_id)?.route_id : null) ??
+        null
+      );
     }
     return null;
   }

@@ -22,6 +22,7 @@ import type { PageState } from '../types/page-state';
 import type { BreadcrumbItem } from 'gtfs-zone-web-common/ui/breadcrumb-trail';
 import type { FocusHooks } from 'gtfs-zone-web-common/ui/focus-controller';
 import { ValidatedFocusController } from 'gtfs-zone-web-common/ui/focus-controller';
+import { prepareTreeLocation } from 'gtfs-zone-web-common/gtfs/breadcrumbs';
 import { sameLocation } from 'gtfs-zone-web-common/ui/page-state-manager';
 import type { Feed, LoadStatus, Me } from '../types/api';
 import type { VehiclePosition } from '../map-controller';
@@ -109,13 +110,20 @@ export class AppState extends ValidatedFocusController<
     super(createPageStateManager(), hooks, {
       breadcrumbs: (state) => buildBreadcrumbs(session, state),
       validate: (state) => validateState(session, state),
+      prepare: (state) =>
+        state.type === 'tracker'
+          ? undefined
+          : prepareTreeLocation(session.scheduledFeed, state),
     });
     this.session = session;
 
     // The parsed feed is the last thing a linked route/stop/trip was waiting
     // for, and the first thing that can invalidate a focus carried over from
     // the previous feed.
-    session.addEventListener('scheduleloaded', () => this.onScheduleLoaded());
+    session.addEventListener(
+      'scheduleloaded',
+      () => void this.onScheduleLoaded()
+    );
   }
 
   /**
@@ -533,9 +541,12 @@ export class AppState extends ValidatedFocusController<
           ]);
         };
       }
-    } else if (state.type === 'trip' && !session.rules) {
-      // The trip page lists what is assigned to it, and an empty rule map
-      // would otherwise read as "nothing is".
+    } else if (
+      (state.type === 'trip' || state.type === 'route') &&
+      !session.rules
+    ) {
+      // The trip page and the route's Trips list show what is assigned, and
+      // an empty rule map would otherwise read as "nothing is".
       load = async () => this.refreshRules();
     } else if (
       state.type === 'alert' &&
@@ -547,17 +558,21 @@ export class AppState extends ValidatedFocusController<
       if (Number.isFinite(id)) {
         load = async () => session.setAlertDetail(await getAlert(id));
       }
-    } else if (state.type === 'home' && session.feed) {
-      // A feed linked now may still have upload history from when it was
-      // hosted, so this is asked for regardless of the current source kind.
+    } else if (
+      (state.type === 'home' || state.type === 'schedule') &&
+      session.feed
+    ) {
+      // The Schedule page lists upload history. A feed linked now may still
+      // have some from when it was hosted, so this is asked for regardless of
+      // the current source kind.
       const feed = session.feed;
       const needsUploads = session.uploads === undefined;
       // Sharing is a modal over whatever page is open, so its rows are fetched
       // with the feed rather than on the way in: opening it should not be a
       // round trip.
       const needsMembers = !session.members;
-      // The feed page's assignment counts need the whole rule set too, or
-      // they read zero on first paint instead of "—".
+      // The Schedule page's assignment count needs the whole rule set too, or
+      // it reads zero on first paint instead of "-".
       const needsRules = !session.rules;
       if (needsUploads || needsMembers || needsRules) {
         load = async () => {
@@ -698,7 +713,12 @@ export class AppState extends ValidatedFocusController<
     }
   }
 
-  private onScheduleLoaded(): void {
+  private async onScheduleLoaded(): Promise<void> {
+    // The schedule mirrors only the trips something asked for, so a linked or
+    // current trip is fetched before either is checked.
+    await Promise.all(
+      [this.pendingFocus, this.focus].map((s) => s && this.pages.prepare(s))
+    );
     // A focus carried over from a previous feed almost never names an object in
     // this one, and rendering an object page for something the feed does not
     // describe is worse than going home. Only now may a link be called dead.
