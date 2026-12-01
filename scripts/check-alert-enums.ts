@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * Holds gtfs-zone-rt-api's `alert_enums.py` to the alert enums this app derives from
- * `src/gtfs-rt-spec/`.
+ * web-common's `gtfs/rt-spec`.
  *
  * The two have to agree in both directions. A value the spec allows but the API
  * rejects is a 422 somebody hits after filling in a form; a value the API

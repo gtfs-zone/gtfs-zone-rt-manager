@@ -41,8 +41,12 @@ import {
 } from 'gtfs-zone-web-common/ui/lazy-list';
 import { escHtml } from 'gtfs-zone-web-common/gtfs/entity-render';
 import { WEEKDAY_DISPLAY, WEEKDAY_KEYS, WEEKDAY_LABELS } from './service-date';
-import type { SpecRef } from './spec-field';
-import { specLabelContent, tooltipLabelContent } from './spec-field';
+import {
+  fieldLabel,
+  fieldSpec,
+  type FieldRef,
+} from 'gtfs-zone-web-common/gtfs/field';
+import { renderTooltipTrigger } from 'gtfs-zone-web-common/ui/field-label';
 import { t } from '../i18n/messages';
 
 export type FieldType =
@@ -75,7 +79,8 @@ export interface FieldOption {
 export interface FormField {
   /** The request-body key, and what a 422 names the field by. */
   name: string;
-  label: string;
+  /** The label, or a context label replacing a spec field's own. */
+  label?: string;
   type?: FieldType;
   /** The value the form opens with. Null and undefined both mean empty. */
   value?: string | number | null;
@@ -104,9 +109,9 @@ export interface FormField {
    * The GTFS-realtime message field this is, if it is one.
    *
    * The label then carries the reference's own description, the field's type
-   * and its presence, in a tooltip. See `spec-field.ts`.
+   * and its presence, in a tooltip. See web-common's `gtfs/field`.
    */
-  spec?: SpecRef;
+  spec?: FieldRef;
   /** For `file`. Passed straight to the input's `accept`. */
   accept?: string;
   /**
@@ -398,12 +403,15 @@ function renderInput(field: FormField): string {
 /** The label's own markup: a spec entry's tooltip, this app's, or neither. */
 function labelContent(field: FormField): string {
   if (field.spec) {
-    return specLabelContent(field.label, field.spec);
+    return fieldLabel(field.spec, {
+      label: field.label,
+      presence: fieldSpec(field.spec)?.presence,
+    });
   }
-  if (field.tooltip) {
-    return tooltipLabelContent(field.label, field.tooltip);
-  }
-  return escHtml(field.label);
+  const label = escHtml(field.label ?? field.name);
+  return field.tooltip
+    ? renderTooltipTrigger(escHtml(field.tooltip), label)
+    : label;
 }
 
 function renderField(field: FormField): string {
