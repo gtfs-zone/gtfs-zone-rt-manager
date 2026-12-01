@@ -39,9 +39,10 @@ import {
   escHtml,
   formatRelative,
   missing,
-  prop,
+  notReported,
   propList,
 } from 'gtfs-zone-web-common/gtfs/entity-render';
+import { fieldRow, gtfsRtField } from 'gtfs-zone-web-common/gtfs/field';
 import { t } from '../../i18n/messages';
 import { vehicleProps } from 'gtfs-zone-web-common/gtfs/vehicle-props';
 
@@ -99,10 +100,10 @@ export function renderVehicle(
       positionHtml: mapsLink(position),
       omitStatus: true,
     }),
-    position.tripId
-      ? prop(
-          t('crumb.trip'),
-          entityLink(
+    fieldRow(
+      gtfsRtField('TripDescriptor', 'trip_id'),
+      position.tripId
+        ? entityLink(
             ctx,
             {
               type: 'trip',
@@ -111,14 +112,12 @@ export function renderVehicle(
             },
             feed?.trips.get(position.tripId)?.headsign || position.tripId
           )
-        )
-      : prop(
-          t('crumb.trip'),
-          `<span class="opacity-40">${t('tracker.unassigned')}</span>`
-        ),
+        : notReported(t('tracker.unassigned')),
+      { label: t('crumb.trip') }
+    ),
     route
-      ? prop(
-          t('trip.route'),
+      ? fieldRow(
+          gtfsRtField('TripDescriptor', 'route_id'),
           entityLink(
             ctx,
             { type: 'route', route_id: route.id },
@@ -127,19 +126,28 @@ export function renderVehicle(
         )
       : '',
     stop
-      ? prop(
-          VEHICLE_STATUS_LABELS[position.currentStatus ?? 2] ?? t('tracker.at'),
+      ? fieldRow(
+          gtfsRtField('VehiclePosition', 'stop_id'),
           entityLink(
             ctx,
             { type: 'stop', stop_id: stop.id },
             stop.name || stop.id
-          )
+          ),
+          {
+            label:
+              VEHICLE_STATUS_LABELS[position.currentStatus ?? 2] ??
+              t('tracker.at'),
+          }
         )
       : '',
     // The service date of the trip being run, when the producer reports one.
     // Data about the trip, not part of what identifies the vehicle.
     position.startDate
-      ? prop(t('tracker.serviceDate'), escHtml(position.startDate))
+      ? fieldRow(
+          gtfsRtField('TripDescriptor', 'start_date'),
+          escHtml(position.startDate),
+          { label: t('tracker.serviceDate') }
+        )
       : '',
   ]);
 }

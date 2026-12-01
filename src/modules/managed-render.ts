@@ -14,7 +14,7 @@
  */
 
 import type { LoadStatus, Member, TrackerRule } from '../types/api';
-import { rtEnumValues } from '../gtfs-rt-spec/index';
+import { rtEnum, rtEnumValues } from 'gtfs-zone-web-common/gtfs/rt-spec';
 import { WEEKDAY_DISPLAY, WEEKDAY_KEYS, WEEKDAY_LABELS } from './service-date';
 import type { FeedSession } from './feed-session';
 import {
@@ -123,8 +123,8 @@ export function actionButton(
 /**
  * The GTFS-RT alert enumerations by name, in reference order.
  *
- * Derived from `src/gtfs-rt-spec/`, not listed here: the reference is the
- * truth, `scripts/check-rt-spec.ts` holds the spec to it, and
+ * Derived from web-common's `gtfs/rt-spec`, not listed here: the reference is
+ * the truth, web-common's `check-rt-spec` holds the spec to it, and
  * `scripts/check-alert-enums.ts` holds gtfs-zone-rt-api's `alert_enums.py` to these,
  * so a value the forms offer is a value the API accepts.
  */
@@ -144,6 +144,14 @@ export function enumLabel(value: string): string {
   return words
     .map((w, i) => (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w))
     .join(' ');
+}
+
+/** An enum value's curated spec label, else `enumLabel`. */
+export function rtEnumLabel(enumName: string, value: string): string {
+  return (
+    rtEnum(enumName)?.values.find((e) => e.value === value)?.label ??
+    enumLabel(value)
+  );
 }
 
 /**

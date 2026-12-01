@@ -34,13 +34,22 @@ import {
   entityRow,
   entityRowList,
 } from 'gtfs-zone-web-common/gtfs/entity-row';
-import { actionButton, formatIso } from '../managed-render';
+import { actionButton, formatIso, rtEnumLabel } from '../managed-render';
 import {
   escHtml,
-  prop,
+  notReported,
   propList,
 } from 'gtfs-zone-web-common/gtfs/entity-render';
+import { fieldRow, gtfsRtField } from 'gtfs-zone-web-common/gtfs/field';
 import { t } from '../../i18n/messages';
+
+/** An enum value's label with the value itself as secondary text. */
+function enumValue(enumName: string, value: string | null | undefined): string {
+  if (!value) {
+    return notReported();
+  }
+  return `${escHtml(rtEnumLabel(enumName, value))} <code class="text-xs opacity-60">${escHtml(value)}</code>`;
+}
 
 /** The managed alert's own window, which is one period rather than a list. */
 function renderManagedWindow(alert: Alert): string {
@@ -48,21 +57,23 @@ function renderManagedWindow(alert: Alert): string {
     return `<p class="text-xs opacity-60">${t('alert.noWindow')}</p>`;
   }
   return propList([
-    prop(
-      t('alert.from'),
+    fieldRow(
+      gtfsRtField('TimeRange', 'start'),
       escHtml(
         alert.active_period_start
           ? formatIso(alert.active_period_start)
           : t('alert.always')
-      )
+      ),
+      { label: t('alert.from') }
     ),
-    prop(
-      t('alert.until'),
+    fieldRow(
+      gtfsRtField('TimeRange', 'end'),
       escHtml(
         alert.active_period_end
           ? formatIso(alert.active_period_end)
           : t('alert.openEnded')
-      )
+      ),
+      { label: t('alert.until') }
     ),
   ]);
 }
@@ -231,9 +242,18 @@ function managedAlertPage(ctx: RenderContext, alert: Alert): TreePage {
       {
         title: t('alert.properties'),
         body: propList([
-          prop(t('alert.cause'), escHtml(alert.cause ?? '-')),
-          prop(t('alert.effect'), escHtml(alert.effect ?? '-')),
-          prop(t('alert.severity'), escHtml(alert.severity_level ?? '-')),
+          fieldRow(
+            gtfsRtField('Alert', 'cause'),
+            enumValue('Cause', alert.cause)
+          ),
+          fieldRow(
+            gtfsRtField('Alert', 'effect'),
+            enumValue('Effect', alert.effect)
+          ),
+          fieldRow(
+            gtfsRtField('Alert', 'severity_level'),
+            enumValue('SeverityLevel', alert.severity_level)
+          ),
         ]),
       },
       { title: t('alert.window'), body: renderManagedWindow(alert) },
