@@ -1,3 +1,15 @@
+## v0.15.0 (2026-12-01)
+
+### Feat
+
+- **navigation**: load a linked or open trip before checking it
+- **tree**: browse the shared object tree
+- **route,stop**: adopt the shared route and stop tree pages
+
+### Fix
+
+- **deps**: update gtfs-zone-web-common to v7.23.1
+
 ## v0.14.1 (2026-11-25)
 
 ### Refactor
