@@ -45,6 +45,7 @@ import {
 import { fieldRow, gtfsRtField } from 'gtfs-zone-web-common/gtfs/field';
 import { t } from '../../i18n/messages';
 import { vehicleProps } from 'gtfs-zone-web-common/gtfs/vehicle-props';
+import { hasPosition } from 'gtfs-zone-web-common/gtfs/rt-types';
 
 /**
  * The credential, behind a disclosure.
@@ -74,7 +75,7 @@ function renderDeviceKey(ctx: RenderContext, tracker: Tracker): string {
  * Google rather than a map link back into this app: this is the row somebody
  * reads when a bus is not where it should be and they are about to drive to it.
  */
-function mapsLink(position: VehiclePosition): string {
+function mapsLink(position: { lat: number; lon: number }): string {
   const query = `${position.lat.toFixed(6)},${position.lon.toFixed(6)}`;
   return `<a class="link break-all font-mono"
     href="${escHtml(`https://www.google.com/maps/search/?api=1&query=${query}`)}"
@@ -97,7 +98,7 @@ export function renderVehicle(
 
   return propList([
     ...vehicleProps(position, {
-      positionHtml: mapsLink(position),
+      positionHtml: hasPosition(position) ? mapsLink(position) : undefined,
       omitStatus: true,
     }),
     fieldRow(
