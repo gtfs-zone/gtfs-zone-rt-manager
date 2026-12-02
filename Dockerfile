@@ -7,7 +7,7 @@
 #
 # nginx-unprivileged listens on :8080 as uid 101 and never needs root, so the
 # pod can run with runAsNonRoot + readOnlyRootFilesystem.
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY dist/ /usr/share/nginx/html/
