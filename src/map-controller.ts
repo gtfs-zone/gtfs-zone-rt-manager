@@ -190,6 +190,7 @@ export class MapController extends RtMapController<
         return;
 
       case 'alert':
+      case 'trip_modifications':
       case 'schedule':
       case 'feed_info':
       case 'agency':

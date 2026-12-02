@@ -18,6 +18,7 @@ import {
 } from 'gtfs-zone-web-common/gtfs/breadcrumbs';
 import { vehicleDisplayName } from 'gtfs-zone-web-common/gtfs/entity-render';
 import { tripInRealtime } from 'gtfs-zone-web-common/gtfs/trip-page';
+import { tripModificationsLabel } from 'gtfs-zone-web-common/gtfs/trip-modifications';
 import type { FeedSession } from './feed-session';
 import { t } from '../i18n/messages';
 
@@ -58,6 +59,10 @@ function treeSource(session: FeedSession): RtTreeSource {
     alert(alertId) {
       const label = alertLabel(session, alertId);
       return label === null ? null : { label };
+    },
+    tripModifications(id) {
+      const record = session.tripModifications.get(id);
+      return record ? { label: tripModificationsLabel(record) } : null;
     },
     realtimeTrip: (loc) => tripInRealtime(session, loc),
   };
