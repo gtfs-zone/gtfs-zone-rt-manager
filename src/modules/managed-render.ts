@@ -25,6 +25,7 @@ import {
 } from 'gtfs-zone-web-common/gtfs/entity-render';
 import { t } from '../i18n/messages';
 import { formatDate } from 'gtfs-zone-web-common/i18n/fmt';
+import { liveDot } from 'gtfs-zone-web-common/ui/live-dot';
 
 /** Epoch seconds from an ISO string, or undefined for a null/unparseable one. */
 function epochSeconds(iso: string | null | undefined): number | undefined {
@@ -241,7 +242,7 @@ export function livenessBadge(
       liveness.vehicles > 1
         ? t('live.vehicles', { count: liveness.vehicles })
         : t('live.reporting');
-    return `<span class="${cls}">${escHtml(label)}</span>`;
+    return `<span class="${cls} gap-1">${liveDot({ size: 'xs' })}${escHtml(label)}</span>`;
   }
   if (liveness.state === 'quiet') {
     return `<span class="${cls}" data-since="${liveness.since}">${escHtml(
