@@ -14,6 +14,7 @@ import { agencyPage } from 'gtfs-zone-web-common/gtfs/agency-page';
 import { feedInfoPage } from 'gtfs-zone-web-common/gtfs/feed-info-page';
 import { schedulePage } from 'gtfs-zone-web-common/gtfs/schedule-page';
 import { tripPage } from 'gtfs-zone-web-common/gtfs/trip-page';
+import { tripModificationsPage } from 'gtfs-zone-web-common/gtfs/trip-modifications';
 import { vehiclePage } from 'gtfs-zone-web-common/gtfs/vehicle-page';
 import {
   serviceAlertsPage,
@@ -123,6 +124,8 @@ function renderPage(
       });
     case 'alert':
       return managedOrRtAlertPage(ctx, state);
+    case 'trip_modifications':
+      return tripModificationsPage(ctx, state.modifications_id);
     case 'tracker':
       return trackerPage(ctx, state);
     case 'vehicle':
