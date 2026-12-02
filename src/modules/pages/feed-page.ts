@@ -55,9 +55,8 @@ const SCHEDULE_TOOLTIP = t('feed.scheduleTooltip');
 const REALTIME_TOOLTIP = t('feed.realtimeTooltip');
 
 /**
- * A section heading's `(?)`, using the same trigger markup `spec-field.ts`
- * emits so `utils/tooltip-position.ts`'s portal picks it up with no new code.
- * The glyph is the link, matching `specLabelContent`, where the label is.
+ * A section heading's `(?)`, a portal tooltip trigger whose glyph links to the
+ * reference.
  */
 function docsTooltip(url: string, content: string): string {
   return `<span class="field-tooltip-trigger ml-1 align-middle text-xs opacity-60"

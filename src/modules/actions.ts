@@ -64,8 +64,8 @@ import { confirmAction, confirmTyped } from './confirm';
 import { isHosted, publicScheduleUrl } from './feed-source';
 import { formatBytes } from 'gtfs-zone-web-common/gtfs/feed-download';
 import { isHttpUrl, putSchedule, scheduleZipField } from './schedule-upload';
-import { rtEnum } from '../gtfs-rt-spec/index';
-import { tooltipLabelContent } from './spec-field';
+import { gtfsRtField } from 'gtfs-zone-web-common/gtfs/field';
+import { renderTooltipTrigger } from 'gtfs-zone-web-common/ui/field-label';
 import type { FieldOption, FormField } from './entity-form';
 import { showEntityForm, weekdayBits, weekdayValue } from './entity-form';
 import {
@@ -81,7 +81,7 @@ import {
   ALERT_EFFECTS,
   ALERT_SEVERITIES,
   describeRecurrence,
-  enumLabel,
+  rtEnumLabel,
   formatWindow,
   fromLocalInput,
   parseRuleTime,
@@ -117,25 +117,14 @@ interface MenuChoice {
   run: () => Promise<void>;
 }
 
-/**
- * The empty option plus one per enumeration value, labelled for reading.
- *
- * The label comes from the spec's curated `label` where there is one, so
- * `SIGNIFICANT_DELAYS` reads as `Significant delays` in exactly the wording
- * `src/gtfs-rt-spec/` records. `enumLabel` is the fallback for a value the
- * reference has since dropped but a stored alert still carries.
- */
+/** The empty option plus one per enumeration value, labelled for reading. */
 function enumOptions(
   values: readonly string[],
   enumName: string
 ): FieldOption[] {
-  const spec = rtEnum(enumName);
   return [
     { value: '', label: '—' },
-    ...values.map((v) => ({
-      value: v,
-      label: spec?.values.find((e) => e.value === v)?.label ?? enumLabel(v),
-    })),
+    ...values.map((v) => ({ value: v, label: rtEnumLabel(enumName, v) })),
   ];
 }
 
@@ -716,9 +705,9 @@ export class Actions {
             ${t('act.openTraccar')}
           </a>
           <label class="fieldset">
-            <span class="label">${tooltipLabelContent(
-              t('act.deviceKey'),
-              t('act.keyByHand')
+            <span class="label">${renderTooltipTrigger(
+              escHtml(t('act.keyByHand')),
+              escHtml(t('act.deviceKey'))
             )}</span>
             <input class="input input-bordered w-full font-mono text-xs" readonly
                    value="${escHtml(provisioning.device_key)}" />
@@ -737,46 +726,40 @@ export class Actions {
     return [
       {
         name: 'header_text',
-        label: t('act.header'),
-        spec: { message: 'Alert', field: 'header_text' },
+        spec: gtfsRtField('Alert', 'header_text'),
         value: alert?.header_text ?? '',
         autofocus: true,
         tooltip: t('act.headerTooltip'),
       },
       {
         name: 'description_text',
-        label: t('act.description'),
-        spec: { message: 'Alert', field: 'description_text' },
+        spec: gtfsRtField('Alert', 'description_text'),
         type: 'textarea',
         value: alert?.description_text ?? '',
       },
       {
         name: 'url',
-        label: t('act.moreUrl'),
-        spec: { message: 'Alert', field: 'url' },
+        spec: gtfsRtField('Alert', 'url'),
         type: 'url',
         value: alert?.url ?? '',
       },
       {
         name: 'cause',
-        label: t('act.cause'),
-        spec: { message: 'Alert', field: 'cause' },
+        spec: gtfsRtField('Alert', 'cause'),
         type: 'select',
         value: alert?.cause ?? '',
         options: enumOptions(ALERT_CAUSES, 'Cause'),
       },
       {
         name: 'effect',
-        label: t('act.effect'),
-        spec: { message: 'Alert', field: 'effect' },
+        spec: gtfsRtField('Alert', 'effect'),
         type: 'select',
         value: alert?.effect ?? '',
         options: enumOptions(ALERT_EFFECTS, 'Effect'),
       },
       {
         name: 'severity_level',
-        label: t('act.severity'),
-        spec: { message: 'Alert', field: 'severity_level' },
+        spec: gtfsRtField('Alert', 'severity_level'),
         type: 'select',
         value: alert?.severity_level ?? '',
         options: enumOptions(ALERT_SEVERITIES, 'SeverityLevel'),
@@ -788,7 +771,7 @@ export class Actions {
       {
         name: 'active_period_start',
         label: t('act.activeFrom'),
-        spec: { message: 'TimeRange', field: 'start' },
+        spec: gtfsRtField('TimeRange', 'start'),
         type: 'datetime',
         value: toLocalInput(alert?.active_period_start),
         tooltip: t('act.activeFromTooltip'),
@@ -796,7 +779,7 @@ export class Actions {
       {
         name: 'active_period_end',
         label: t('act.activeUntil'),
-        spec: { message: 'TimeRange', field: 'end' },
+        spec: gtfsRtField('TimeRange', 'end'),
         type: 'datetime',
         value: toLocalInput(alert?.active_period_end),
       },
@@ -924,8 +907,7 @@ export class Actions {
     return [
       {
         name: 'agency_id',
-        label: t('act.agencyId'),
-        spec: { message: 'EntitySelector', field: 'agency_id' },
+        spec: gtfsRtField('EntitySelector', 'agency_id'),
         type: 'combo',
         options: agencyOptions(feed),
         comboEmpty: NO_SCHEDULE,
@@ -933,24 +915,21 @@ export class Actions {
       },
       {
         name: 'route_id',
-        label: t('act.routeId'),
-        spec: { message: 'EntitySelector', field: 'route_id' },
+        spec: gtfsRtField('EntitySelector', 'route_id'),
         type: 'combo',
         options: routes,
         comboEmpty: NO_SCHEDULE,
       },
       {
         name: 'route_type',
-        label: t('act.routeType'),
-        spec: { message: 'EntitySelector', field: 'route_type' },
+        spec: gtfsRtField('EntitySelector', 'route_type'),
         type: 'combo',
         options: routeTypeOptions(feed),
         comboEmpty: NO_SCHEDULE,
       },
       {
         name: 'direction_id',
-        label: t('act.directionId'),
-        spec: { message: 'EntitySelector', field: 'direction_id' },
+        spec: gtfsRtField('EntitySelector', 'direction_id'),
         type: 'combo',
         options: directions,
         comboEmpty: NO_SCHEDULE,
@@ -958,16 +937,14 @@ export class Actions {
       },
       {
         name: 'stop_id',
-        label: t('act.stopId'),
-        spec: { message: 'EntitySelector', field: 'stop_id' },
+        spec: gtfsRtField('EntitySelector', 'stop_id'),
         type: 'combo',
         options: stopOptions(feed),
         comboEmpty: NO_SCHEDULE,
       },
       {
         name: 'trip_id',
-        label: t('act.tripId'),
-        spec: { message: 'TripDescriptor', field: 'trip_id' },
+        spec: gtfsRtField('TripDescriptor', 'trip_id'),
         // The whole feed, because an alert can name any trip in it. The combo
         // caps what it lists and matches the id as well as the label, so a
         // feed of fifty thousand trips is typed at rather than scrolled.
@@ -978,7 +955,7 @@ export class Actions {
       {
         name: 'trip_route_id',
         label: t('act.tripRouteId'),
-        spec: { message: 'TripDescriptor', field: 'route_id' },
+        spec: gtfsRtField('TripDescriptor', 'route_id'),
         type: 'combo',
         options: routes,
         comboEmpty: NO_SCHEDULE,
@@ -986,7 +963,7 @@ export class Actions {
       {
         name: 'trip_direction_id',
         label: t('act.tripDirectionId'),
-        spec: { message: 'TripDescriptor', field: 'direction_id' },
+        spec: gtfsRtField('TripDescriptor', 'direction_id'),
         type: 'combo',
         options: directions,
         comboEmpty: NO_SCHEDULE,
@@ -994,13 +971,13 @@ export class Actions {
       {
         name: 'trip_start_time',
         label: t('act.tripStartTime'),
-        spec: { message: 'TripDescriptor', field: 'start_time' },
+        spec: gtfsRtField('TripDescriptor', 'start_time'),
         placeholder: 'HH:MM:SS',
       },
       {
         name: 'trip_start_date',
         label: t('act.tripStartDate'),
-        spec: { message: 'TripDescriptor', field: 'start_date' },
+        spec: gtfsRtField('TripDescriptor', 'start_date'),
         placeholder: 'YYYYMMDD',
       },
     ];

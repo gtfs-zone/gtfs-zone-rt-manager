@@ -18,9 +18,8 @@ pnpm install
 pnpm dev          # watch build into dist/, which the :4180 stack serves
 pnpm format
 pnpm build
-pnpm check-rt-spec     # diff src/gtfs-rt-spec against reference/
 pnpm check-alert-enums # hold the alert enums to rt-api's alert_enums.py
-pnpm check             # typecheck, eslint, knip, both of the above
+pnpm check             # typecheck, eslint, knip, the above
 ```
 
 ## One local door

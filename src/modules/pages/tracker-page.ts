@@ -39,11 +39,13 @@ import {
   escHtml,
   formatRelative,
   missing,
-  prop,
+  notReported,
   propList,
 } from 'gtfs-zone-web-common/gtfs/entity-render';
+import { fieldRow, gtfsRtField } from 'gtfs-zone-web-common/gtfs/field';
 import { t } from '../../i18n/messages';
 import { vehicleProps } from 'gtfs-zone-web-common/gtfs/vehicle-props';
+import { hasPosition } from 'gtfs-zone-web-common/gtfs/rt-types';
 
 /**
  * The credential, behind a disclosure.
@@ -73,7 +75,7 @@ function renderDeviceKey(ctx: RenderContext, tracker: Tracker): string {
  * Google rather than a map link back into this app: this is the row somebody
  * reads when a bus is not where it should be and they are about to drive to it.
  */
-function mapsLink(position: VehiclePosition): string {
+function mapsLink(position: { lat: number; lon: number }): string {
   const query = `${position.lat.toFixed(6)},${position.lon.toFixed(6)}`;
   return `<a class="link break-all font-mono"
     href="${escHtml(`https://www.google.com/maps/search/?api=1&query=${query}`)}"
@@ -96,13 +98,13 @@ export function renderVehicle(
 
   return propList([
     ...vehicleProps(position, {
-      positionHtml: mapsLink(position),
+      positionHtml: hasPosition(position) ? mapsLink(position) : undefined,
       omitStatus: true,
     }),
-    position.tripId
-      ? prop(
-          t('crumb.trip'),
-          entityLink(
+    fieldRow(
+      gtfsRtField('TripDescriptor', 'trip_id'),
+      position.tripId
+        ? entityLink(
             ctx,
             {
               type: 'trip',
@@ -111,14 +113,12 @@ export function renderVehicle(
             },
             feed?.trips.get(position.tripId)?.headsign || position.tripId
           )
-        )
-      : prop(
-          t('crumb.trip'),
-          `<span class="opacity-40">${t('tracker.unassigned')}</span>`
-        ),
+        : notReported(t('tracker.unassigned')),
+      { label: t('crumb.trip') }
+    ),
     route
-      ? prop(
-          t('trip.route'),
+      ? fieldRow(
+          gtfsRtField('TripDescriptor', 'route_id'),
           entityLink(
             ctx,
             { type: 'route', route_id: route.id },
@@ -127,19 +127,28 @@ export function renderVehicle(
         )
       : '',
     stop
-      ? prop(
-          VEHICLE_STATUS_LABELS[position.currentStatus ?? 2] ?? t('tracker.at'),
+      ? fieldRow(
+          gtfsRtField('VehiclePosition', 'stop_id'),
           entityLink(
             ctx,
             { type: 'stop', stop_id: stop.id },
             stop.name || stop.id
-          )
+          ),
+          {
+            label:
+              VEHICLE_STATUS_LABELS[position.currentStatus ?? 2] ??
+              t('tracker.at'),
+          }
         )
       : '',
     // The service date of the trip being run, when the producer reports one.
     // Data about the trip, not part of what identifies the vehicle.
     position.startDate
-      ? prop(t('tracker.serviceDate'), escHtml(position.startDate))
+      ? fieldRow(
+          gtfsRtField('TripDescriptor', 'start_date'),
+          escHtml(position.startDate),
+          { label: t('tracker.serviceDate') }
+        )
       : '',
   ]);
 }

@@ -7,7 +7,7 @@ replacing rt-api's SQLAdmin. A `v*` tag builds and deploys the image.
 ## Commands
 
 ```bash
-pnpm check             # typecheck + check-rt-spec + check-alert-enums
+pnpm check             # typecheck + lint + knip + check-alert-enums
 VITE_RT_BASE=http://localhost:8000 pnpm build --watch   # into dev-stack's :4180
 ```
 
