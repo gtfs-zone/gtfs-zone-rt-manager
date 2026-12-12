@@ -91,6 +91,8 @@ themeController.initialize();
 
 const mapCtrl = new MapController();
 mapCtrl.initialize('map');
+// The screenshot specs in e2e/ wait on this map.
+(window as unknown as { rtManager: unknown }).rtManager = { mapCtrl };
 // The map accent is resolved from the daisyUI palette, so it has to be
 // repainted whenever the theme switches; `refreshAccentColor` clears the
 // per-token cache in `theme-color.ts` on the way through.

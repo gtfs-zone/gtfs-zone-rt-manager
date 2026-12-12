@@ -7,7 +7,7 @@ const config: KnipConfig = {
     // Standalone scripts invoked directly (not imported by other modules)
     'scripts/**/*.ts',
   ],
-  project: ['src/**/*.{ts,css}', 'scripts/**/*.ts'],
+  project: ['src/**/*.{ts,css}', 'scripts/**/*.ts', 'e2e/**/*.ts'],
   ignoreDependencies: [
     // Global GeoJSON namespace, referenced without an import
     '@types/geojson',

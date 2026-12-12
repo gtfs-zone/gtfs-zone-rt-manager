@@ -8,6 +8,7 @@ replacing rt-api's SQLAdmin. A `v*` tag builds and deploys the image.
 
 ```bash
 pnpm check             # typecheck + lint + knip + check-alert-enums
+pnpm e2e               # Playwright screenshot specs (Argos uploads on CI only)
 VITE_RT_BASE=http://localhost:8000 pnpm build --watch   # into dev-stack's :4180
 ```
 
@@ -50,8 +51,13 @@ logs `loaded twice`).
 
 - **Commits**: Conventional Commits, enforced by the `commit-msg` hook. Setup and
   release are in [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Verification**: no Playwright or other browser automation. Stop at
-  `pnpm typecheck` / `pnpm build` and hand off; the user checks in the browser.
+- **Verification**: no browser automation against the app behind
+  oauth2-proxy. Stop at `pnpm typecheck` / `pnpm build` and hand off; the user
+  checks in the browser.
+- **Screenshots**: `e2e/` runs on web-common's Playwright preset against
+  `vite preview`, with `/api` answered by `page.route` from `e2e/fixtures.ts`
+  (typed against `src/types/api.ts`). A write or a GET with no fixture fails
+  the spec. A `v*` tag publishes the shots as `manage-rt` on data.gtfs.zone.
 - **UI**: conventions live in gtfs-zone-web-common's `AGENTS.md`.
 - **Plans**: write plans to `CURRENT_PLAN.md` at the repo root as a
   checklist (`- [ ]`), ticked off as work lands. It is neither tracked nor
