@@ -1,3 +1,18 @@
+## v0.16.0 (2026-12-12)
+
+### Feat
+
+- **rt**: open trip modifications pages
+- **trackers**: mark reporting trackers with the live dot
+
+### Fix
+
+- **deps**: update dependency gtfs-zone-web-common to v7.22.0
+
+### Refactor
+
+- **spec**: use web-common rt-spec and field labels
+
 ## v0.15.0 (2026-12-01)
 
 ### Feat
