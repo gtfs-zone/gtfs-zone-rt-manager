@@ -3,3 +3,5 @@ dist/
 .version
 *.log
 .envrc
+test-results/
+playwright-report/
