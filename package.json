@@ -4,7 +4,7 @@
   "description": "Map-first manager for gtfs.zone feeds, trackers and assignments",
   "main": "src/index.html",
   "type": "module",
-  "packageManager": "pnpm@11.20.0",
+  "packageManager": "pnpm@11.29.0",
   "scripts": {
     "dev": "vite build --watch",
     "build": "vite build",
