@@ -6,7 +6,7 @@ import type { VehiclePosition as RtVehiclePosition } from 'gtfs-zone-web-common/
 import type { PageState } from './types/page-state';
 import type { MapFocusTarget } from 'gtfs-zone-web-common/map/layer-manager';
 import { RtMapController } from 'gtfs-zone-web-common/map/rt-map-controller';
-import { STOP_FOCUS_HALO_LAYER } from 'gtfs-zone-web-common/map/stop-layer-style';
+import { stopLayerId } from 'gtfs-zone-web-common/map/stop-marker-style';
 import { resolveThemeColor } from 'gtfs-zone-web-common/util/theme-color';
 
 /**
@@ -312,9 +312,8 @@ export class MapController extends RtMapController<
       });
       // Under the stop and vehicle layers, over the route lines: the trip is a
       // path through the network, not a thing sitting on top of it.
-      const before = this.map.getLayer(STOP_FOCUS_HALO_LAYER)
-        ? STOP_FOCUS_HALO_LAYER
-        : undefined;
+      const stopHalo = stopLayerId('stops', 'halo');
+      const before = this.map.getLayer(stopHalo) ? stopHalo : undefined;
       this.map.addLayer(
         {
           id: TRIP_CASING_LAYER,

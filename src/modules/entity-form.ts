@@ -492,6 +492,7 @@ export async function showEntityForm<T>(
     // these forms have a textarea, and a form that saves on Enter in one field
     // and not another is worse than one that never does.
     escapeAction: 0,
+    enterAction: null,
     boxClassName: 'max-w-lg',
     onMount: () => {
       // The innermost modal, which is the one just appended: these can stack,
