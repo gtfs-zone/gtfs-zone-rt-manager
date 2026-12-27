@@ -1,3 +1,9 @@
+## v0.17.0 (2026-12-27)
+
+### Feat
+
+- move to the shared shell that links the published data
+
 ## v0.16.0 (2026-12-12)
 
 ### Feat
