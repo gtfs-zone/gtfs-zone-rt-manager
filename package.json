@@ -37,7 +37,7 @@
     "autoprefixer": "^10.6.1",
     "eslint": "^10.11.0",
     "eslint-config-prettier": "^10.1.8",
-    "gtfs-realtime-bindings": "^2.2.0",
+    "gtfs-realtime-bindings": "^3.0.0",
     "knip": "^6.39.0",
     "pmtiles": "^4.5.0",
     "prettier": "^3.9.9",
